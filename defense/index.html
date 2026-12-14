@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сервис заказа такси в Москве · Архитектура и расчёты</title>
+<style>
+:root{
+  color-scheme:light;--bg:#e9efef;--ink:#142f40;--muted:#456274;--line:#c8d9dd;
+  --teal:#007267;--mint:#e1f3ee;--blue:#285da8;--ice:#e7effb;--red:#a13825;
+  font:16px/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,p,figure,ol{margin:0}
+body{background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+a{color:var(--blue);text-underline-offset:.2em}
+button{color:inherit;cursor:pointer;background:white;font:inherit;font-weight:600;line-height:1.24;border:1px solid #afc5ce;padding:.52em .8em;border-radius:6px}
+button:disabled{opacity:.55;cursor:default}
+button:hover:enabled,button[aria-pressed=true]{border-color:var(--teal);color:#006459;background:var(--mint)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.shell{width:min(96vw,1500px);margin-inline:auto}
+header,footer,.headline,.source,.row,.tools,.toggles{display:flex;align-items:center;gap:.65em}
+header,footer,.headline,.source,.row{justify-content:space-between}
+header,footer{font-size:14px;min-height:54px;padding:8px 3px}
+.brand{font-weight:700;display:flex;gap:.6em;align-items:center}
+.brand::before{content:"";width:.75em;height:.75em;background:var(--teal);border-radius:50%;box-shadow:0 0 0 3px #abdcd3}
+.tools,.toggles{gap:.42em;flex-wrap:wrap}
+.nav{color:white;background:var(--teal);border-color:var(--teal)}
+.toggles{font-size:.87em}
+.position{white-space:nowrap;font-weight:600}
+.progress,.track{background:#dfe9eb;overflow:hidden;border-radius:4px;flex:1}
+.progress{height:5px;margin-inline:8px;background:#c4d6d8}
+.progress span,.track span,.dist span{display:block;height:100%;background:var(--teal)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stage{background:#fdfefd;border:1px solid #afc5ce;box-shadow:0 8px 26px #17314a13;border-radius:12px}
+.slide{display:flex;flex-direction:column;justify-content:space-between;gap:1em;padding:clamp(20px,2.4vw,44px) clamp(24px,3vw,56px);
+ min-height:min(calc(100svh - 112px),890px);font-size:clamp(15px,min(1.43vw,2.54vh),23px)}
+h1,h2,h3{letter-spacing:-.03em;line-height:1.1}
+h1{font-size:3.58em;letter-spacing:-.05em}
+h2{font-size:2em}
+h3{font-size:1.16em}
+strong,b{font-weight:680}
+.kicker,.sub{color:var(--teal);font-weight:700;letter-spacing:.095em;text-transform:uppercase;font-size:.78em}
+.kicker{margin-bottom:.55em}
+.lead{font-size:1.13em;color:var(--muted);max-width:39ch}
+.quiet,.source,small{font-size:.88em;color:var(--muted)}
+.source{border-top:1px solid var(--line);padding-top:.75em;line-height:1.3}
+.source a{font-weight:630;white-space:nowrap}
+.source a::after{content:" ↗"}
+.split,.triple{display:grid;align-items:center;gap:4%;grid-template-columns:repeat(2,minmax(0,1fr))}
+.triple{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:1.4em}
+.stack,.step,.reference-content{display:grid;gap:.88em;align-content:start}
+.step{gap:.22em;padding-top:.7em;border-top:1px solid var(--line)}
+.metric{font-size:2.33em;font-weight:720;letter-spacing:-.048em;line-height:1.15}
+.strong{font-size:3.24em;color:var(--teal);line-height:1.04;font-weight:700;letter-spacing:-.045em}
+.note{padding:.75em 1em;border-left:4px solid var(--teal);background:var(--mint);line-height:1.36}
+.map{width:100%;max-height:37vh;font-weight:600;font-size:19px;fill:var(--ink)}
+.dist{display:flex;height:2.35em;color:white;border-radius:5px;overflow:hidden}
+.dist span{display:grid;place-items:center;font-weight:680}
+.dist .blue{background:var(--blue)}
+.dist .gold{background:#be800d}
+.legend{display:grid;grid-template-columns:1fr auto;gap:.65em;align-items:center}
+.legend span::before{content:"";display:inline-block;width:.65em;height:.65em;border-radius:2px;background:var(--color,var(--teal));margin-right:.5em}
+table{width:100%;border-collapse:collapse;font-size:.91em;line-height:1.28}
+td,th{padding:.59em .62em;text-align:left;border-bottom:1px solid var(--line)}
+thead th{background:#e8f0f3;color:#304e61;font-size:.91em}
+tfoot{color:var(--teal);font-weight:700}
+.num{text-align:right;white-space:nowrap}
+.table-wrap,.diagram-wrap{overflow:auto;min-width:0}
+#slide-3 .split{grid-template-columns:1.34fr 1fr}
+#slide-3 td,#slide-3 th{padding:.36em .28em}
+#load-rows button{padding:.12em .25em;background:transparent;border:0;text-align:left;font-weight:580;font-size:.96em;text-decoration:underline;text-decoration-color:#afc5ce;text-underline-offset:.2em}
+#load-rows button[aria-pressed=true]{color:var(--teal);text-decoration-color:var(--teal)}
+#load-rows tr:has([aria-pressed=true]){background:var(--mint)}
+.spark{width:17%}
+.track{height:.82em;position:relative}
+.spark span{background:var(--blue)}
+#load-detail{padding:.65em .8em;background:#eef4f7;font-size:.91em}
+.network{display:block;width:100%;max-height:45vh;min-width:770px}
+.network rect{fill:#fff;stroke:#9cb6bf;stroke-width:1.6}
+.network text{text-anchor:middle;fill:var(--ink);font-size:20px;font-weight:660}
+.network text+text{font-size:16px;fill:var(--muted);font-weight:470}
+.network .wire{stroke:#d2e1e4;stroke-width:2;fill:none;stroke-linejoin:round}
+.network .wire.on{stroke:var(--teal);stroke-width:3;marker-end:url(#arrow)}
+.network g.on rect{fill:var(--mint);stroke:var(--teal);stroke-width:2}
+.network g.ext.on rect{fill:var(--ice);stroke:var(--blue)}
+.network .dashed{stroke-dasharray:6 6}
+.network[data-ack] .wire.back.on{marker-start:url(#arrow)}
+.mobile-hint{display:none}
+.sequence{list-style:none;padding:0;display:grid;gap:.85em;counter-reset:item}
+.sequence li{display:grid;grid-template-columns:1.8em auto;gap:.7em;align-items:start}
+.sequence li::before{counter-increment:item;content:counter(item);color:var(--teal);background:var(--mint);display:grid;place-items:center;aspect-ratio:1;border-radius:50%;font-weight:660;font-size:.9em}
+.sequence p{font-size:.93em;margin-top:.16em;color:var(--muted)}
+.zones{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}
+.zones span{text-align:center;background:var(--mint);border:1px solid #85bfb6;color:#08645d;padding:.53em;border-radius:6px}
+.zones .lost{color:var(--red);background:#fcedea;border-color:#de9b8b}
+.fault-bars .track{height:1.15em;flex:none}
+.fault-bars .track::after{content:"";position:absolute;inset:0 auto 0 80%;border-left:2px dashed var(--ink)}
+.excess{color:var(--red)}
+.reference{background:#fff;color:var(--ink);padding:0 1.4em 1.4em;border:1px solid var(--line);border-radius:10px;max-height:84svh;width:min(760px,94vw);line-height:1.5}
+.reference::backdrop{background:#18364b54}
+.reference .headline{position:sticky;top:0;padding:1em 0;background:#fff;border-bottom:1px solid var(--line);margin-bottom:1em}
+.reference h2{font-size:1.35em}
+.reference h3{margin-top:.3em}
+#ref-contents a{font-size:1.09em}
+@media(min-width:781px) and (max-height:830px){
+ .slide{padding:1.35em 2em;gap:.75em}
+ .stack{gap:.67em}
+ #slide-3 td,#slide-3 th{padding:.20em .28em}
+ #slide-3 .stack{gap:.46em}
+ #slide-3 .split{font-size:.96em}
+ #storage-view{font-size:.95em}
+ .network{max-height:42vh}
+}
+@media(max-width:780px){
+ .shell{width:calc(100vw - 16px)}
+ header,footer{font-size:12px}
+ .brand{max-width:80px}
+ .tools{justify-content:end}
+ .tools button{padding:.45em}
+ .slide{min-height:calc(100svh - 120px);font-size:16px;padding:20px 14px;gap:1.2em}
+ h1{font-size:2.4em}h2{font-size:1.6em}
+ .headline,.source{flex-wrap:wrap}
+ .split,.triple,#slide-3 .split{grid-template-columns:1fr;gap:1.4em}
+ .metric{font-size:1.85em}
+ .mobile-hint{display:block;font-size:.8em;color:var(--muted)}
+ .zones span{font-size:.88em}
+ .spark{display:none}
+ #slide-3 table{font-size:.79em}
+ #slide-3 td,#slide-3 th{padding:.45em .2em}
+ .table-wrap table{min-width:580px}
+ .reference{font-size:15px;padding-inline:1em}
+ .strong{font-size:2.85em}
+}
+@media print{
+ @page{size:A4 landscape;margin:0}
+ body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ header,footer,.mobile-hint,dialog{display:none!important}
+ .shell{width:100%}.stage{border:0;box-shadow:none}
+ .slide,.slide[hidden]{display:flex!important;break-after:page;min-height:98vh;font-size:16px;padding:3em}
+ .slide:last-child{break-after:auto}
+ .source a,.toggles button[aria-pressed=false]{display:none}
+ .network{min-width:0}
+}
+</style>
+</head>
+<body>
+  <header class="shell">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span> Сервис заказа такси</div>
+    <div class="tools"><button id="contents" class="tool">Слайды</button>
+      <button id="screen-toggle" class="tool" aria-pressed="false">Во весь экран</button>
+    </div>
+  </header>
+
+  <main class="stage shell" aria-label="Слайды об архитектуре сервиса">
+
+
+<article class="slide" id="slide-1" aria-labelledby="heading-1">
+  <div class="split">
+    <div class="stack">
+      <div class="kicker">Архитектура и расчёт нагрузки</div>
+      <h1 id="heading-1">Сервис заказа<br> такси в Москве</h1>
+      <p class="lead">Оценка цены, заказ и отмена, подбор водителя, карта поездки и безналичная оплата.</p>
+    </div>
+    <svg viewBox="0 0 540 310" class="map" role="img" aria-label="Схема маршрута поездки">
+<defs><pattern id="grid" width="91" height="65" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+<rect width="91" height="65" fill="#fcfdfc"/><rect x="4" y="4" width="83" height="57" rx="6" fill="#e8eff0"/></pattern></defs>
+<rect width="540" height="310" rx="12" fill="url(#grid)"/>
+<path d="M-5 98 C162 100 149 240 284 205 S435 201 545 263" fill="none" stroke="#bfdceb" stroke-width="23"/>
+<path d="M77 243L173 215L147 137L313 89L327 137L455 101L441 54" stroke="#fff" stroke-width="15" fill="none" stroke-linejoin="round"/>
+<path d="M77 243L173 215L147 137L313 89L327 137L455 101L441 54" stroke="#007267" stroke-width="7" stroke-linecap="round" fill="none" stroke-linejoin="round"/>
+<circle cx="77" cy="243" r="13" fill="#fff" stroke="#007267" stroke-width="7"/>
+<circle cx="441" cy="54" r="13" fill="#fff" stroke="#285da8" stroke-width="7"/>
+<g transform="translate(238 111) rotate(-16)"><rect x="-24" y="-13" width="48" height="26" rx="9" stroke="#fff" stroke-width="3" fill="#f2bc4c"/><path d="M-13 -8h5v16h-5z M7 -8l6 2v12l-6 2z" fill="#142f40"/></g>
+<rect x="28" y="182" width="101" height="34" rx="6" fill="white"/><text x="78" y="206" text-anchor="middle">Подача</text>
+<rect x="266" y="23" width="151" height="35" rx="6" fill="white"/><text x="341" y="47" text-anchor="middle">Финиш</text>
+</svg>
+  </div>
+  <div class="triple">
+    <div class="step"><b class="metric">924 000</b><b>поездок в сутки</b><small>85 млн за лето / 92 дня ≈ 923 913</small></div>
+    <div class="step"><b class="metric">972 632</b><b>заказа в сутки</b><small>924 000 / 0,95 при 95% завершений</small></div>
+    <div class="step"><b class="metric">15 692</b><b>запроса в секунду в пик</b><small>15 400 точек GPS + 292 других запроса</small></div>
+  </div>
+  <div class="source"><span>Расчётный масштаб — весь городской поток такси летом 2026 года.</span><a href="#ref-scope">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-2" aria-labelledby="heading-2" hidden>
+  <div><p class="kicker">02 · Спрос</p><h2 id="heading-2">Поездки, заказы и водители</h2></div>
+  <div class="split">
+    <div class="stack">
+      <h3>Суточная нагрузка</h3>
+      <div class="step"><b>924 000 завершённых поездок</b><small>Дептранс Москвы · 85 000 000 / 92 дня, округляем до тысяч.</small></div>
+      <div class="step"><b>≈ 972 632 созданных заказа</b><small>924 000 / 0,95. По нашей оценке, поездкой заканчиваются 95 заказов из 100.</small></div>
+      <div class="step"><b>≈ 1 519 737 запросов цены</b><small>(924 000 / 0,95) / 0,64. Берём долю заказов после показа цены из исследования Lyft.</small></div>
+    </div>
+    <div class="stack">
+      <h3>Исходы заказов в модели</h3>
+      <div class="dist" aria-label="95% поездок, 4% отмен, 1% без машины"><span style="width:95%">95%</span><span class="blue" style="width:4%"></span><span class="gold" style="width:1%"></span></div>
+      <div class="legend"><span>Поездка завершена</span><b>95%</b><span style="--color:var(--blue)">Пассажир отменил заказ</span><b>4%</b><span style="--color:#be800d">Машина не нашлась</span><b>1%</b></div>
+      <div class="step"><b>77 000 водителей на линии в пик</b><small>924 000 / 6 поездок за смену = 154 000 водителей в день. В пик берём половину.</small></div>
+    </div>
+  </div>
+  <div class="note">Для хранения профилей оцениваем аудиторию в 4,6 млн пассажиров за месяц. Для нагрузки считаем каждую поездку, включая повторные.</div>
+  <div class="source"><span>Около 85 млн поездок — статистика Москвы. Доли завершений и водителей на линии — допущения.</span><a href="#ref-demand">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-3" aria-labelledby="heading-3" hidden>
+  <div class="headline">
+    <div><p class="kicker">03 · Входящий трафик</p><h2 id="heading-3">Запросы в секунду (RPS)</h2></div>
+    <div class="toggles"><button data-load="peak">Пик</button><button data-load="mean">Среднее</button><button data-load="fast">GPS каждые 2 с</button></div>
+  </div>
+  <div class="split">
+    <div class="stack">
+      <table><thead><tr><th>Операция</th><th class="num">За сутки</th><th class="spark"></th><th class="num" id="rate-label">Пик/с</th></tr></thead>
+      <tbody id="load-rows"></tbody>
+      <tfoot><tr><th>Без GPS</th><th class="num" id="other-day"></th><td class="spark"></td><th class="num" id="other-rate"></th></tr></tfoot></table>
+      <p id="load-detail" aria-live="polite"></p>
+    </div>
+    <div class="stack" aria-live="polite">
+      <div><div class="sub">Всего HTTPS-запросов в секунду</div><div class="strong" id="total-rate"></div></div>
+      <div class="dist"><span id="gps-share"></span><span class="blue" style="flex:1"></span></div>
+      <div class="step"><b id="gps-label"></b><small id="gps-math"></small></div>
+      <div class="step"><b id="other-label"></b><small id="other-math"></small></div>
+      <p id="sum-math"></p>
+    </div>
+  </div>
+  <div class="source"><span id="load-hint" aria-live="polite"></span><a href="#ref-load">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-4" aria-labelledby="heading-4" hidden>
+  <div><p class="kicker">04 · Карта поездки</p><h2 id="heading-4">Одновременные соединения WebSocket</h2></div>
+  <div class="split">
+    <div class="stack">
+      <div><div class="sub">Открытые соединения в пик</div><p class="strong">118 877</p></div>
+      <div class="dist"><span style="width:64.77%">77 000</span><span class="blue" style="flex:1">41 877</span></div>
+      <div class="legend"><span>Водители</span><b>Всю смену</b><span style="--color:var(--blue)">Пассажиры</span><b>Пока активен заказ</b></div>
+    </div>
+    <div class="stack">
+      <h3>Расчёт подключений пассажиров</h3>
+      <div class="step"><b>26 минут на поездку с ожиданием</b><small>4 минуты до подачи + 22 минуты в пути.</small></div>
+      <div class="step"><b>≈ 24,12 млн минут связи за сутки</b><small>924 000 поездок × 26 мин + 48 632 несостоявшихся заказа × 2 мин.</small></div>
+      <div class="step"><b>≈ 41 877 подключений в пик</b><small>24 121 263 / 1 440 минут в сутках × 2,5.</small></div>
+    </div>
+  </div>
+  <div class="note">WebSocket позволяет сразу отправить новую точку пассажиру. Если бы приложение спрашивало о машине раз в 5 секунд, получалось бы ещё 41 877 / 5 ≈ 8 375 запросов/с.</div>
+  <div class="source"><span>Открытое соединение остаётся активным между сообщениями. В расчёт HTTPS его не добавляем.</span><a href="#ref-sockets">Расчёты и источники</a></div>
+</article>
+
+
+<article class="slide" id="slide-5" aria-labelledby="heading-5" hidden>
+  <div class="headline">
+    <div><p class="kicker">05 · Архитектура</p><h2 id="heading-5">Компоненты и потоки данных</h2></div>
+    <div class="toggles"><button data-path="order">Заказ</button><button data-path="gps">Карта</button><button data-path="pay">Оплата</button></div>
+  </div>
+  <div>
+    <div class="diagram-wrap" tabindex="0">
+      <svg class="network" viewBox="0 0 1190 370" role="img" aria-label="Схема связей мобильных приложений, балансировщика, трёх сервисов, хранилищ и внешних провайдеров">
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 0 10Z" fill="#007267"/></marker></defs>
+        <path class="wire" data-via="order gps pay" d="M177 171H232"/>
+        <path class="wire" data-via="order pay" d="M420 168H453V48H499"/>
+        <path class="wire" data-via="gps" d="M420 186H499"/>
+        <path class="wire" data-via="order pay" d="M695 48H756"/>
+        <path class="wire" data-via="order pay" d="M662 88V116H850V145"/>
+        <path class="wire" data-via="gps" d="M695 186H756"/>
+        <path class="wire dashed back" data-via="order gps pay" d="M850 226V321H695"/>
+        <path class="wire back" data-via="order gps pay" d="M499 321H453V205H420"/>
+        <path class="wire" data-via="order gps pay" d="M232 202H177"/>
+        <path class="wire" data-via="order pay" d="M695 26H728V3H1090V71"/>
+        <path class="wire" data-via="order pay" d="M695 74H718V102H980V265H1003"/>
+        <g transform="translate(2 145)" data-via="order gps pay"><rect width="175" height="81" rx="8"/><text x="87" y="34">Телефоны</text><text x="87" y="59">Водитель и клиент</text></g>
+        <g transform="translate(232 145)" data-via="order gps pay"><rect width="188" height="81" rx="8"/><text x="94" y="34">HAProxy · L7</text><text x="94" y="59">Балансировщик</text></g>
+        <g transform="translate(499 8)" data-via="order pay"><rect width="196" height="80" rx="8"/><text x="98" y="34">Сервис заказа</text><text x="98" y="59">Цена, подбор, оплата</text></g>
+        <g transform="translate(499 145)" data-via="gps"><rect width="196" height="81" rx="8"/><text x="98" y="34">Приём GPS</text><text x="98" y="59">Проверка точки</text></g>
+        <g transform="translate(499 281)" data-via="order gps pay"><rect width="196" height="80" rx="8"/><text x="98" y="34">WebSocket</text><text x="98" y="59">Статусы и карта</text></g>
+        <g transform="translate(756 16)" data-via="order pay"><rect width="192" height="76" rx="8"/><text x="96" y="32">PostgreSQL</text><text x="96" y="57">Заказы и задания</text></g>
+        <g transform="translate(756 145)" data-via="order gps pay"><rect width="192" height="81" rx="8"/><text x="96" y="34">Redis</text><text x="96" y="59">Позиции и события</text></g>
+        <g class="ext" transform="translate(1003 71)" data-via="order pay"><rect width="182" height="81" rx="8"/><text id="provider" x="91" y="34">Карты</text><text id="provider-role" x="91" y="59">Время подачи</text></g>
+        <g class="ext" transform="translate(1003 225)" data-via="order pay"><rect width="182" height="80" rx="8"/><text x="91" y="34">Push</text><text x="91" y="59">Нет ответа за 2 с</text></g>
+      </svg>
+    </div>
+    <p class="mobile-hint">Прокрутите схему по горизонтали.</p>
+  </div>
+  <p class="note" id="path-description" aria-live="polite"></p>
+  <div class="source"><span>Цветом выделен выбранный сценарий. Пунктиром показана доставка событий через Redis.</span><a href="#ref-architecture">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-6" aria-labelledby="heading-6" hidden>
+  <div><p class="kicker">06 · Целостность данных</p><h2 id="heading-6">Назначение водителя и оплата</h2></div>
+  <div class="split">
+    <div class="stack">
+      <h3>Два водителя приняли заказ</h3>
+      <ol class="sequence">
+        <li><div><b>Два ответа приходят почти одновременно</b><p>Оба водителя видели свободный заказ №123.</p></div></li>
+        <li><div><b>Первая запись подтверждает назначение</b><p>База проверяет, свободны ли заказ и водитель. Назначение и статус меняются вместе.</p></div></li>
+        <li><div><b>Второй водитель получает отказ</b><p>Статус уже изменился. База запрещает второе активное назначение.</p></div></li>
+      </ol>
+    </div>
+    <div class="stack">
+      <h3>Ответ на оплату потерялся</h3>
+      <ol class="sequence">
+        <li><div><b>Завершение поездки создаёт задание</b><p>Сохраняем итоговую сумму и уникальный ключ операции до обращения к провайдеру.</p></div></li>
+        <li><div><b>Сервис уточняет результат</b><p>Если платёж уже прошёл, достаточно записать подтверждение.</p></div></li>
+        <li><div><b>Для повтора используем прежний ключ</b><p>Когда срок действия ключа истёк, ждём сверки. Новое списание заблокировано.</p></div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="note">Задания хранятся в PostgreSQL вместе с заказом. После перезапуска обработчик продолжит работу. Повтор команды должен сохранить прежний результат.</div>
+  <div class="source"><span>Один активный водитель на заказ. Одно успешное списание на поездку.</span><a href="#ref-order">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-7" aria-labelledby="heading-7" hidden>
+  <div class="headline">
+    <div><p class="kicker">07 · Инфраструктура</p><h2 id="heading-7">Хранилища и серверы</h2></div>
+    <div class="toggles"><button data-capacity="data">Данные</button><button data-capacity="vm">Состав 11 ВМ</button></div>
+  </div>
+  <div class="split" id="storage-view">
+    <div class="stack">
+      <h3>PostgreSQL · диск на один узел</h3>
+      <div class="row"><span>Записи за сроки хранения</span><b>1,20 ТБ</b></div>
+      <div class="track" style="flex:none"><span style="width:30.08%"></span></div>
+      <div class="row"><span>С индексами и запасом ×1,6</span><b>1,93 ТБ</b></div>
+      <div class="track" style="flex:none"><span style="width:48.13%"></span></div>
+      <div class="row"><span>С журналом за 2 дня</span><b>2,14 ТБ</b></div>
+      <div class="track" style="flex:none"><span style="width:53.56%"></span></div>
+      <div class="row"><span>При заполнении до 70%</span><b>3,06 ТБ</b></div>
+      <div class="track" style="flex:none"><span style="width:76.51%;background:var(--blue)"></span></div>
+      <small>2,14 / 0,70 ≈ 3,06 ТБ. Берём 4 ТБ на узел.</small>
+    </div>
+    <div class="stack">
+      <h3>Redis · частые записи в память</h3>
+      <div class="step"><b>≈ 320 МБ рабочих данных</b><small>Позиции, цены и подтверждения занимают 214 МБ. Умножаем на 1,5 для запаса.</small></div>
+      <div class="step"><b>15 400 обновлений координат в секунду</b><small>Делим водителей по их идентификатору на четыре части. В среднем на каждую приходится 15 400 / 4 = 3 850 точек/с.</small></div>
+      <div class="step"><b>Три копии каждой части</b><small>По одной копии в каждой зоне. Число частей проверим под нагрузкой.</small></div>
+    </div>
+  </div>
+  <div id="vm-view" class="stack" hidden>
+    <div class="table-wrap" tabindex="0">
+      <table><thead><tr><th>Назначение</th><th>ВМ</th><th>Ядер на ВМ</th><th>Память на ВМ</th><th>Диск на ВМ</th></tr></thead>
+      <tbody>
+        <tr><th>Приложения и HAProxy</th><td>3</td><td>18</td><td>18 ГиБ</td><td>100 ГБ</td></tr>
+        <tr><th>PostgreSQL</th><td>3</td><td>14</td><td>48 ГиБ</td><td>4 ТБ</td></tr>
+        <tr><th>Redis</th><td>3</td><td>6</td><td>8 ГиБ</td><td>40 ГБ</td></tr>
+        <tr><th>Мониторинг</th><td>2</td><td>4</td><td>8 ГиБ</td><td>40 ГБ</td></tr>
+      </tbody>
+      <tfoot><tr><th>Всего</th><td>11</td><td>122 vCPU</td><td>238 ГиБ</td><td>12,5 ТБ</td></tr></tfoot></table>
+    </div>
+    <small>Вне региона резервируем 11 ТБ под копии PostgreSQL. Этот объём считаем отдельно от дисков виртуальных машин.</small>
+  </div>
+  <div class="note">В каждой из трёх зон Docker Compose запускает балансировщик и три приложения на одной виртуальной машине. Для PostgreSQL и Redis выделены отдельные машины.</div>
+  <div class="source"><span>3 машины приложений + 3 PostgreSQL + 3 Redis + 2 для мониторинга = 11 ВМ.</span><a href="#ref-storage">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-8" aria-labelledby="heading-8" hidden>
+  <div class="headline">
+    <div><p class="kicker">08 · Отказ зоны</p><h2 id="heading-8">Восстановление соединений</h2></div>
+    <div class="toggles"><button data-fault="normal">Штатно</button><button data-fault="loss">Отказ зоны</button><button data-fault="quota">Отказ + лимит</button></div>
+  </div>
+  <div class="zones"><span>Зона А · работает</span><span>Зона Б · работает</span><span id="zone-c">Зона В · работает</span></div>
+  <div class="split">
+    <div class="stack fault-bars">
+      <h3>Нагрузка на PostgreSQL</h3>
+      <div class="row"><span>Процессор из 14 vCPU</span><b id="cpu-num"></b></div>
+      <div class="track" id="cpu-bar"><span></span></div>
+      <div class="row"><span>Дисковые операции из 9 000/с</span><b id="io-num"></b></div>
+      <div class="track" id="io-bar"><span></span></div>
+      <small>Пунктир — предел одного узла базы. Красным отмечено превышение.</small>
+    </div>
+    <div class="stack" aria-live="polite">
+      <div class="step"><b id="session-label"></b><small id="session-math"></small></div>
+      <div class="step"><b id="read-label"></b><small id="read-math"></small></div>
+    </div>
+  </div>
+  <p class="note" id="fault-result"></p>
+  <div class="source"><span>При равной нагрузке отключилась бы треть клиентов. При перекосе берём половину.</span><a href="#ref-fault">Расчёты и источники</a></div>
+</article>
+
+<article class="slide" id="slide-9" aria-labelledby="heading-9" hidden>
+  <div><p class="kicker">09 · Надёжность</p><h2 id="heading-9">Цели надёжности</h2></div>
+  <div class="stack">
+    <h3>Доля успешных операций в срок за 30 дней</h3>
+    <div class="table-wrap" tabindex="0">
+      <table><thead><tr><th>Операция</th><th>Срок</th><th>Цель</th><th>Допустимо ошибок и опозданий</th></tr></thead>
+      <tbody>
+        <tr><th>Создание заказа</th><td>400 мс</td><td>99,95%</td><td>972 632 × 30 × 0,0005 ≈ 14 589</td></tr>
+        <tr><th>Приём точки GPS</th><td>300 мс</td><td>99,9%</td><td>443 520 000 × 30 × 0,001 = 13 305 600</td></tr>
+        <tr><th>Подтверждение оплаты</th><td>120 с</td><td>99,5%</td><td>924 000 × 30 × 0,005 = 138 600</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="triple">
+    <div class="step"><h3>Заказ</h3><p class="quiet">Считаем успешным ответ с номером сохранённого заказа. Повтор с тем же ключом возвращает тот же номер.</p></div>
+    <div class="step"><h3>Координаты</h3><p class="quiet">Время приёма измеряем до записи точки в Redis. Если координаты старше 15 секунд, машину исключаем из поиска.</p></div>
+    <div class="step"><h3>Оплата</h3><p class="quiet">Отсчёт начинается в конце поездки. Если ответ банка потерялся, сверяем статус платежа по ключу операции.</p></div>
+  </div>
+  <div class="note">При 28,14 нового заказа в секунду месячный запас ошибок исчерпается за 14 589 / 28,14 / 60 ≈ 8,6 минуты полного простоя в пик.</div>
+  <div class="source"><span>Если ответ пришёл позже срока, учитываем его как опоздание.</span><a href="#ref-reliability">Расчёты и источники</a></div>
+</article>
+  </main>
+
+  <footer class="shell">
+    <div class="tools"><button id="previous" class="tool">Назад</button><button id="next" class="nav">Далее</button></div>
+    <div class="progress" role="progressbar" aria-label="Прогресс показа" aria-valuemin="1" aria-valuemax="9" aria-valuenow="1"><span></span></div>
+    <span id="position" class="position" aria-hidden="true">1 / 9</span>
+    <p id="announcement" class="sr" aria-live="polite"></p>
+  </footer>
+
+  <dialog id="reference-dialog" class="reference" aria-labelledby="reference-heading">
+    <div class="headline">
+      <h2 id="reference-heading">Расчёты и источники</h2>
+      <form method="dialog"><button class="tool" autofocus>Закрыть</button></form>
+    </div>
+
+
+
+
+    <section class="reference-content" id="ref-scope" data-reference="1" hidden>
+      <h3>Границы сервиса</h3>
+      <p>Пассажир и водитель вошли в приложение, карта привязана. Маршрут и время подачи даёт внешний сервис карт, списание выполняет платёжный провайдер. Историю перемещений не храним.</p>
+      <p><a href="https://transport.mos.ru/mostrans/all_news/131547">Дептранс Москвы</a> сообщил, что в Москве совершили около 85 млн поездок за лето 2026 года. Берём округлённый ориентир 85 млн / (30 + 31 + 31) ≈ 923 913 поездок в день. В машине может быть несколько пассажиров, поэтому считаем поездки.</p>
+      <p>Для оценки нагрузки условно направляем весь московский спрос в один сервис. В пике 77 000 водителей присылают по точке раз в 5 секунд. Ещё около 292 запросов/с дают девять операций со слайда 3.</p>
+    </section>
+    <section class="reference-content" id="ref-demand" data-reference="2" hidden>
+      <h3>Исходные данные и допущения</h3>
+      <p>Данные по поездкам — <a href="https://transport.mos.ru/mostrans/all_news/131547">Московский транспорт</a> и <a href="https://t.me/s/DtRoad?before=63865">канал Дептранса</a>. Для модели задаём 95% завершений, 4% отмен и 1% поисков без машины.</p>
+      <p>По <a href="https://devingpope.com/assets/files/left%20digit.pdf#page=5">исследованию Lyft, таблица 1</a>, 64% сессий с единственным тарифом Standard привели к заказу. По Москве такой статистики у нас нет. При одном запросе за сессию получаем 924 000 / 0,95 / 0,64 ≈ 1 519 737 оценок цены в день.</p>
+      <p>В Москве на машину приходилось <a href="https://transport.mos.ru/mostrans/all_news/119344">11–13 поездок в день</a>. Для модели берём 12 поездок на машину и две смены по 6 поездок. Одна смена на водителя в день, по нашей оценке, в пике работает половина водителей.</p>
+      <p>Оценка месячной аудитории опирается на <a href="https://77.rospotrebnadzor.ru/images/GZ_2024.pdf#page=49">население Москвы</a> и <a href="https://www.m24.ru/news/30112026/970287">опрос в ТиНАО и Внуково</a>. 13,15 млн жителей × 82,4% взрослых × 42,7% регулярных пассажиров ≈ 4,6 млн. Перенос результатов местного опроса на весь город даёт лишь ориентир.</p>
+    </section>
+    <section class="reference-content" id="ref-load" data-reference="3" hidden>
+      <h3>Расчёт пика</h3>
+      <p>В сутках 24 × 60 × 60 = 86 400 секунд. В Москве <a href="https://i.transport.mos.ru/flyover/taxi">около четверти поездок приходилось на 17–21 час</a>. Среднее в эти часы выше суточного примерно в 0,25 × 24 / 4 = 1,5 раза. Для короткого всплеска задаём более жёсткий сценарий ×2,5.</p>
+      <p>На слайде сумма девяти строк до округления равна 10 092 817,54 запроса/сутки. В среднем это 116,82 запроса/с, в пик — 292,04. Выберите строку на слайде для проверки её формулы.</p>
+      <p>GPS считаем отдельно. За сутки при четырёхчасовой смене получаем 154 000 × 4 × 3 600 / 5 = 443 520 000 точек. В пике число водителей уже известно, берём только 77 000 / 5 = 15 400 точек/с.</p>
+      <p>Проверяем, хватит ли двух копий GPS при отказе зоны. Предполагаем 0,3 мс процессора на точку. При загрузке 60% получаем 2 копии × 4 ядра × 0,60 × 1 000 / 0,3 = 16 000 точек/с. Этого хватает для шага 5 секунд. При шаге 2 секунды нужно 77 000 / 2 = 38 500 точек/с. Придётся добавить мощности и проверить балансировщики и Redis.</p>
+      <p>Два просмотра карточки, два предложения и ответы на 75% предложений — допущения. На одно устройство закладываем одно изменение токена в месяц по <a href="https://firebase.google.com/docs/cloud-messaging/manage-tokens">рекомендациям FCM</a>.</p>
+    </section>
+    <section class="reference-content" id="ref-sockets" data-reference="4" hidden>
+      <h3>Продолжительность связи</h3>
+      <p>Берём <a href="https://transport.mos.ru/mostrans/all_news/125165">4 минуты ожидания</a> и округлённо <a href="https://i.transport.mos.ru/flyover/taxi">22 минуты в пути</a>. При отмене или безуспешном поиске предполагаем 2 минуты на заказ.</p>
+      <p>Суммарное время пассажиров за сутки равно 924 000 × 26 + (924 000 / 0,95 − 924 000) × 2 ≈ 24 121 263 минуты. Делим на 1 440 минут и получаем 16 751 одновременное соединение в среднем. Если повышенный спрос держится всю поездку, в пик это 24 121 263 / 1 440 × 2,5 ≈ 41 877.</p>
+      <p>После назначения пассажир получает текущую координату по уже открытому соединению. Если связь оборвалась, приложение подключается заново и запрашивает актуальную карточку заказа.</p>
+    </section>
+    <section class="reference-content" id="ref-architecture" data-reference="5" hidden>
+      <h3>Три приложения на Java</h3>
+      <p>В сервисе заказа изменения статуса и задания на оплату фиксируются вместе. GPS обновляется часто, а шлюз WebSocket держит соединения открытыми всю поездку. У этих двух приложений свои ресурсы, чтобы обновления карты не мешали заказам.</p>
+      <p><a href="https://www.haproxy.com/documentation/haproxy-configuration-tutorials/proxying-essentials/configuration-basics/backends/">HAProxy</a> выбирает приложение по пути запроса. Короткие запросы распределяет по очереди, а <a href="https://www.haproxy.com/documentation/haproxy-configuration-tutorials/protocol-support/websocket/">WebSocket</a> отправляет туда, где видит меньше соединений.</p>
+      <p>При назначении, прибытии, отмене или результате оплаты приложение пассажира подтверждает показ статуса по WebSocket. Шлюз сохраняет подтверждение в Redis. Если подтверждения нет 2 секунды, обработчик проверяет актуальность события и отправляет <a href="https://firebase.google.com/docs/cloud-messaging/ios/get-started">push</a>. При опоздании подтверждения возможен дубль.</p>
+      <p>Сервис заказа отправляет запрос на списание. Ответ провайдера может прийти позже отдельным запросом через балансировщик. На схеме выделен основной путь, ответные запросы опущены.</p>
+    </section>
+    <section class="reference-content" id="ref-order" data-reference="6" hidden>
+      <h3>Запись заказа и фоновые задания</h3>
+      <p>База хранит активные назначения. Идентификатор заказа и идентификатор водителя должны быть уникальны каждый по отдельности. Статус проверяем в той же транзакции, чтобы не назначить машину после отмены.</p>
+      <p>Один заказ даёт задачу подбора, два приглашения водителям и до шести основных статусов. Для завершённой поездки добавляем оплату. Всего (924 000 / 0,95) × (1 + 2 + 6) + 924 000 ≈ 9,68 млн заданий за сутки. Это объём за день. Размер очереди в конкретный момент зависит от скорости обработчиков.</p>
+      <p>Работу можно получить повторно. При потере ответа сверяем статус платежа. Для ЮKassa срок действия <a href="https://yookassa.ru/developers/using-api/interaction-format">ключа повтора</a> — 24 часа. Повторное <a href="https://yookassa.ru/developers/using-api/webhooks">уведомление провайдера</a> должно оставить итог прежним.</p>
+    </section>
+    <section class="reference-content" id="ref-storage" data-reference="7" hidden>
+      <h3>Диск и память</h3>
+      <p>За год получаем (924 000 / 0,95) × 365 ≈ 355 млн заказов. При 1 000 Б на заказ это 355 ГБ. На шесть событий по 300 Б за год уходит ещё 639 ГБ. Платежи дают 924 000 × 365 × 500 Б ≈ 169 ГБ, остальные данные — около 40 ГБ.</p>
+      <p>1 203,34 ГБ × 1,6 ≈ 1 925 ГБ. Коэффициент учитывает индексы, служебные поля и запас страниц. Журнал изменений за два дня занимает 26,48 млн транзакций × 4 096 Б × 2 ≈ 217 ГБ. Итого 2 142 ГБ на узел. В <a href="https://www.postgresql.org/docs/17/continuous-archiving.html">архиве</a> храним четыре копии и журнал за трое суток. С запасом (4 × 1 925 + 3 × 108,46) / 0,75 ≈ 10 700 ГБ. Планируем 11 ТБ.</p>
+      <p>Redis хранит 308 000 позиций × 640 Б, до 26 385 цен × 600 Б и 5 016 подтверждений × 128 Б. Вместе около 214 МБ до запаса. Проверим <a href="https://redis.io/docs/latest/commands/geosearch/">поиск водителей рядом</a> и скорость записи. Если обновление точки потребует 0,115 мс процессора, только на запись уйдёт 15 400 × 0,115 / 1 000 ≈ 1,77 ядра. С поиском и очисткой ожидаем 62% на часть при трёх частях и 47% при четырёх. Цель — до 60%.</p>
+      <h3>Размещение по зонам</h3>
+      <p>На каждой машине приложений HAProxy получает 5 виртуальных ядер, заказ и фон — 2, GPS — 4, WebSocket — 3, система — 2. Всего 16 из 18. Память в том же порядке — 3 + 3 + 2 + 3 + 3 = 14 из 18 ГиБ. Две оставшиеся машины должны принять пик без переноса процессов.</p>
+      <p>По трём зонам и двум машинам мониторинга получаем 3 × (18 + 14 + 6) + 2 × 4 = 122 vCPU, 3 × (18 + 48 + 8) + 2 × 8 = 238 ГиБ, 3 × (100 + 4 000 + 40) + 2 × 40 = 12 500 ГБ.</p>
+    </section>
+    <section class="reference-content" id="ref-fault" data-reference="8" hidden>
+      <h3>Почему лимит равен 250 карточкам в секунду</h3>
+      <p>После отказа останутся два шлюза. На каждом в среднем будет 118 877 / 2 ≈ 59 439 соединений. Отдельно оцениваем число обрывов. При равной нагрузке отключилась бы треть клиентов. При перекосе берём половину, то есть 118 877 × 50% ≈ 59 439 клиентов.</p>
+      <p>Из 5 минут оставляем 60 с на обнаружение сбоя. За оставшиеся 240 с нужно выдать 59 439 / 240 ≈ 248 карточек/с. Округляем до 250, по 125 на каждый из двух балансировщиков. Предполагаем, что повторы распределены поровну. При перекосе восстановление займёт больше времени.</p>
+      <h3>Транзакции с записью за сутки</h3>
+      <p><b>6,63 млн изменений.</b> Из девяти операций без GPS на слайде 3 исключаем запросы цены и чтение карточки. Остаётся 10 092 818 − 1 519 737 − 1 945 263 = 6 627 818 команд. Одна команда меняет несколько строк в одной транзакции.</p>
+      <p><b>0,50 млн операций по истечении времени ожидания.</b> Из двух предложений на заказ в среднем 25% остаются без ответа. Закрываем 972 632 × 2 × 25% = 486 316 предложений. Ещё 972 632 × 1% ≈ 9 726 заказов закрываем без назначения машины.</p>
+      <p><b>Фоновые задания и сводки.</b> Для каждого из 9 677 684 заданий со слайда 6 фиксируем начало работы и результат. Добавляем 1 440 / 5 = 288 расчётов сводок по округам.</p>
+      <p>Всего 6 627 818 + 486 316 + 9 726 + 2 × 9 677 684 + 288 = 26 479 516 транзакций за день. В пик получаем 26 479 516 × 2,5 / 86 400 ≈ 766,19 транзакции/с.</p>
+      <h3>Чтение и нагрузка на сервер</h3>
+      <p>В базу идёт 114,43 чтения/с для карточек, подбора и опроса очереди. Закладываем ещё 83,59 чтения/с, если ни один пассажир не подтвердил показ и перед каждым push нужно проверить статус. Вместе 198,02 чтения/с. При отказе добавляются запросы карточек.</p>
+      <p>Для расчёта берём 5 мс процессора на запись и 2 мс на чтение. Виртуальные ядра = (5 × записи/с + 2 × чтения/с) / 1 000 × 1,5 / 0,60. Добавляем 50% на обслуживание при целевой загрузке 60%. Дисковые операции в секунду = 8 × записи/с + 4 × чтения/с. Это расчётные допущения.</p>
+      <p>Если доступна база, на возврат карточек отводим 5 минут. Если требуется переключение ведущего PostgreSQL, закладываем до 10 минут суммарно. Подтверждённый заказ уже записан и на ведущем, и на одной <a href="https://www.postgresql.org/docs/17/runtime-config-replication.html">резервной копии</a>.</p>
+    </section>
+    <section class="reference-content" id="ref-reliability" data-reference="9" hidden>
+      <h3>Измерение качества</h3>
+      <p>Делим число успешных операций в срок на все корректные попытки за месяц. Для заказа допускаем 100% − 99,95% = 0,05% ошибок и опозданий. При 28,14 заказа/с в пике весь бюджет исчерпается за 14 589 / 28,14 / 60 ≈ 8,6 минуты полного простоя.</p>
+      <p>В Grafana смотрим долю ошибок, время ответа и загрузку базы. Журналы остаются на узлах. По идентификатору запроса находим сбой. При потере узла пропадают и его журналы.</p>
+      <h3>Вариант развития</h3>
+      <p>Для текущей работы в PostgreSQL достаточно пятиминутных сводок. Если нужны произвольные срезы за год, можно выгружать события раз в час в отдельное хранилище S3 и <a href="https://clickhouse.com/docs/integrations/s3">загружать их в ClickHouse</a>.</p>
+      <p>Предварительно (924 000 / 0,95) × 6 событий × 300 Б × 365 ≈ 639 ГБ в год. В дополнение к 11 ВМ нужны 1 ТБ в S3 и одна машина с 8 vCPU, 32 ГиБ памяти и 1 ТБ SSD. Объёмы и сроки загрузки предстоит проверить.</p>
+    </section>
+    <section class="reference-content" id="ref-contents" data-reference="1" hidden></section>
+  </dialog>
+  <script>
+    const byId = id => document.getElementById(id);
+    const slides = [...document.querySelectorAll('.slide')];
+    const references = [...document.querySelectorAll('.reference-content')];
+    const referenceDialog = byId('reference-dialog');
+    let current = 0;
+    function showSlide(index, writeHash = true) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides.forEach((slide, position) => { slide.hidden = position !== current; });
+      byId("previous").disabled = current === 0;
+      byId("next").disabled = current === slides.length - 1;
+      byId("position").textContent = (current + 1) + " / " + slides.length;
+      const progress = document.querySelector(".progress");
+      progress.setAttribute("aria-valuenow", current + 1);
+      progress.firstElementChild.style.width = ((current + 1) / slides.length * 100) + "%";
+      byId("announcement").textContent = slides[current].querySelector("h1, h2").textContent.replace(/\s+/g," ").trim();
+
+      if (writeHash) {
+        try { history.replaceState(null, "", "#slide-" + (current + 1)); } catch {}
+        window.scrollTo(0, 0);
+      }
+    }
+
+    function loadFromHash() {
+      const reference = references.find(({id}) => "#" + id === location.hash);
+      if (reference) {
+        showSlide(Number(reference.dataset.reference) - 1, false);
+        openReference(reference);
+        return;
+      }
+      if (referenceDialog.open) referenceDialog.close();
+      const match = /^#slide-([1-9][0-9]*)$/.exec(location.hash);
+      showSlide(match ? Number(match[1]) - 1 : 0, false);
+    }
+
+    function openReference(reference) {
+      byId("reference-heading").textContent = reference.id === "ref-contents" ? "Слайды" : "Расчёты и источники";
+      references.forEach((section) => { section.hidden = section !== reference; });
+      if (!referenceDialog.open) referenceDialog.showModal();
+      referenceDialog.scrollTop = 0;
+    }
+
+    byId("previous").addEventListener("click", () => showSlide(current - 1));
+    byId("next").addEventListener("click", () => showSlide(current + 1));
+    window.addEventListener("hashchange", loadFromHash);
+
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href^='#ref-']");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openReference(byId(link.hash.slice(1)));
+    });
+    referenceDialog.addEventListener("close", () => {
+      if (location.hash.startsWith("#ref-")) {
+        history.replaceState(null, "", "#slide-" + (current + 1));
+      }
+    });
+
+    async function toggleFullscreen() {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled) await document.documentElement.requestFullscreen();
+    }
+    byId("screen-toggle").disabled = !document.fullscreenEnabled;
+    byId("screen-toggle").addEventListener("click", () => {
+      toggleFullscreen().catch(() => { byId("screen-toggle").textContent = "Недоступно"; });
+    });
+    document.addEventListener("fullscreenchange", () => {
+      const fullscreen = Boolean(document.fullscreenElement);
+      byId("screen-toggle").setAttribute("aria-pressed", String(fullscreen));
+      byId("screen-toggle").textContent = fullscreen ? "Закрыть полный экран" : "Во весь экран";
+
+    });
+    document.addEventListener("keydown", (event) => {
+      if (referenceDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.matches("input, textarea, select, [contenteditable]")) return;
+      if (event.target.matches(".diagram-wrap, .table-wrap, .flow-wrap") && ["ArrowRight", "ArrowLeft"].includes(event.key)) return;
+      if (!["ArrowRight", "PageDown", "ArrowLeft", "PageUp", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === "Home") showSlide(0);
+      else if (event.key === "End") showSlide(slides.length - 1);
+      else showSlide(current + (["ArrowRight", "PageDown"].includes(event.key) ? 1 : -1));
+    });
+    byId('contents').onclick = () => openReference(byId('ref-contents'));
+    byId('ref-contents').onclick = event => {
+      const link = event.target.closest('a');
+      if (!link) return;
+      event.preventDefault();
+      referenceDialog.close();
+      showSlide(Number(link.hash.split('-')[1])-1);
+    };
+    const number = (n, digits=0) => n.toLocaleString("ru-RU", {
+      maximumFractionDigits: digits, minimumFractionDigits: digits, useGrouping:'always'
+    });
+    const set = (id, value) => byId(id).textContent = value;
+
+    // Пиковое число водителей уже учитывает одновременность смен.
+    const trips = 924000, orders = trips / .95, drivers = trips / 6, online = drivers / 2;
+    const day = 86400, peak = 2.5;
+    const operations = [
+      ["Цена", orders / .64, "924 000 / 0,95 / 0,64"],
+      ["Создание заказа", orders, "924 000 поездок / 0,95"],
+      ["Отмена", orders * .04, "Заказы × 4% отмен"],
+      ["Чтение карточки", orders * 2, "Заказы × 2 открытия"],
+      ["Начало и конец смены", drivers * 2, "154 000 водителей × 2"],
+      ["Ответ водителя", orders * 2 * .75, "Заказы × 2 предложения × 75% ответов"],
+      ["Статус поездки", trips * 3, "924 000 поездок × 3 команды"],
+      ["Результат оплаты", trips, "924 000 поездок × 1 ответ"],
+      ["Токен для push", 4600000 / 30, "4,6 млн устройств / 30 дней"]
+    ];
+    const other = operations.reduce((sum,row) => sum + row[1],0);
+    const maxCount = Math.max(...operations.map(row=>row[1]));
+    let selected=1;
+    function renderLoad(mode){
+      const mean=mode==="mean", interval=mode==="fast"?2:5;
+      const gps=mean?drivers*4/24/interval:online/interval;
+      const factor=mean?1:peak, rest=other*factor/day, total=gps+rest;
+      const updateDetail=()=>{
+        const [label,daily,formula]=operations[selected];
+        set("load-detail", label+" · "+formula+" ≈ "+number(daily)+" в сутки. "+number(daily)+" / 86 400"+(mean?"":" × 2,5")+" ≈ "+number(daily*factor/day,2)+" запроса/с.");
+        byId("load-rows").querySelectorAll("button").forEach((el,i)=>el.setAttribute("aria-pressed",i===selected));
+      };
+      byId("load-rows").innerHTML=operations.map(([label,n])=>`<tr>
+        <td><button>`.concat(label, '</button></td><td class="num">',number(n),'</td><td class="spark"><div class="track"><span style="width:',n/maxCount*100,'%"></span></div></td><td class="num">',number(n*factor/day,2),'</td></tr>')).join("");
+      byId("load-rows").querySelectorAll("button").forEach((el,i)=>el.onclick=()=>{selected=i;updateDetail()});
+      updateDetail();
+      set("load-hint",mode==="fast"?"После отказа зоны две копии GPS рассчитаны на 16 000 точек/с. При шаге 2 с нужно 38 500.":mean?"Выберите операцию для расчёта. Среднее за секунду равно числу запросов за день, делённому на 86 400.":"Выберите операцию для расчёта. Множитель пика ×2,5 применяем только к девяти строкам слева.");
+      set("rate-label",mean?"Сред./с":"Пик/с");
+      set("other-day",number(other));
+      set("other-rate",number(rest,2));
+      set("total-rate",number(total));
+      set("gps-share",number(gps/total*100,1)+"% GPS");
+      byId("gps-share").style.width=gps/total*100+"%";
+      set("gps-label","GPS · "+number(gps,mean?2:0)+" точек/с");
+      set("gps-math",mean?"154 000 × 4 часа / 24 часа / 5 с":"77 000 водителей / "+interval+" с");
+      set("other-label","Другие запросы · "+number(rest,2)+"/с");
+      set("other-math","10 092 818 / 86 400 секунд"+(mean?"":" × 2,5"));
+      set("sum-math",number(gps,mean?2:0)+" + "+number(rest,2)+" ≈ "+number(total)+" запр./с");
+    }
+    function renderPath(mode){
+      document.querySelector(".network").toggleAttribute("data-ack",mode!=="gps");
+      document.querySelectorAll("[data-via]").forEach(el=>el.classList.toggle("on",el.dataset.via.split(" ").includes(mode)));
+      set("provider",mode==="pay"?"Оплата":"Карты");
+      set("provider-role",mode==="pay"?"Списание":"Время подачи");
+      set("path-description",{
+        order:"Сервис сохраняет заказ в PostgreSQL, ищет водителей в Redis и сравнивает время подачи по картам. Предложения идут по WebSocket.",
+        gps:"Водитель присылает точку по HTTPS. Сервис GPS обновляет координату в Redis. Шлюз WebSocket передаёт новую позицию пассажиру.",
+        pay:"Результат списания передаём через Redis и WebSocket. Приложение подтверждает показ. Если за 2 секунды подтверждения нет, отправляем push."
+      }[mode]);
+    }
+    function renderFault(mode){
+      const normal=mode==="normal", limited=mode==="quota";
+      const zone=byId("zone-c");
+      zone.classList.toggle("lost",!normal);
+      zone.textContent=normal?"Зона В · работает":"Зона В · отключена";
+      const sockets=online+(trips*26+(orders-trips)*2)/1440*peak;
+      const writes=26479516*peak/day, extra=normal?0:limited?250:sockets/2/60;
+      const reads=198.02+extra;
+      for(const [id,value,budget] of [["cpu",(5*writes+2*reads)/1000*1.5/.6,14],["io",8*writes+4*reads,9000]]){
+        set(id+"-num",number(value,id==="cpu"?2:0));
+        byId(id+"-num").classList.toggle("excess",value>budget);
+        const bar=byId(id+"-bar").firstElementChild;
+        bar.style.width=value/budget*80+"%";
+        bar.style.background=value>budget?"var(--red)":"var(--teal)";
+      }
+      set("session-label",number(sockets/(normal?3:2))+" соединений на шлюз в среднем");
+      set("session-math","118 877 / "+(normal?"3 зоны":"2 оставшиеся зоны"));
+      set("read-label",number(reads)+" чтений базы в секунду");
+      set("read-math",normal?"114 чтений для заказов и очереди + 84 перед отправкой push.":limited?"198 штатных + 2 балансировщика × 125 карточек/с.":"198 штатных + 118 877 × 50% / 60 с ≈ 1 189.");
+      set("fault-result",normal?"Три зоны принимают запросы. Две из них уже рассчитаны на весь поток заказов и координат.":"");
+      if(!normal)set("fault-result",limited?"Делим повторы поровну между балансировщиками. При работающей базе нужно 59 439 / 250 ≈ 238 с. С минутой на обнаружение сбоя укладываемся в 5 минут.":"Предполагаем, что за минуту 59 439 клиентов подключаются заново. По одному запросу карточки на каждого. Без лимита не хватает процессора и диска.");
+    }
+    for (const [group, render] of Object.entries({
+      load:renderLoad,path:renderPath,fault:renderFault,
+      capacity:mode=>{byId("vm-view").hidden=mode!=="vm";byId("storage-view").hidden=mode==="vm"}
+    })){
+      const buttons=[...document.querySelectorAll("[data-"+group+"]")];
+      for(const button of buttons)button.onclick=()=>{
+        buttons.forEach(el=>el.setAttribute("aria-pressed",el===button));
+        render(button.dataset[group]);
+      };
+      buttons[0].click();
+    }
+    slides.forEach((slide,i)=>{
+      const link=document.createElement("a");
+      link.href="#"+slide.id;
+      link.textContent=(i+1)+" · "+slide.querySelector("h1,h2").textContent;
+      byId("ref-contents").append(link);
+    });
+    document.querySelectorAll('a[href^="https:"]').forEach(a=>{a.target="_blank";a.rel="noopener"});
+    loadFromHash();
+  </script>
+</body>
+</html>
